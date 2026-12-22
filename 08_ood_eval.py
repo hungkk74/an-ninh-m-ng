@@ -1,7 +1,7 @@
 """Bước 8: đánh giá ngoài miền, không huấn luyện lại.
 Cần hai file trong data/raw/ood/, mỗi file có cột text,label (1 = spam/phishing, 0 = hợp lệ):
   sms_vi.csv     spam SMS tiếng Việt (Pham & Le-Hong) đã chuyển về dạng text,label
-  manual_vi.csv  50-100 mẫu phishing nhóm tự soạn + cùng số mẫu hợp lệ
+  manual_vi.csv  120 mẫu tiếng Việt viết trực tiếp (60 phishing, 60 hợp lệ) do Claude (AI) soạn
 Tập nào chưa có thì bỏ qua."""
 import argparse
 import importlib

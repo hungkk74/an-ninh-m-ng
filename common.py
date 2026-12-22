@@ -58,6 +58,30 @@ def clean_text(s, keep_url=False):
     return s.strip()
 
 
+# Dấu vết của kho gốc có thể làm mô hình học "đây là kho nào" thay vì "đây có phải phishing":
+# Nazario gửi tới hộp thư jose@monkey.org; Enron chứa tên công ty và mã hộp thư nội bộ (hou/ect).
+SOURCE_ARTIFACTS = [
+    (r"monkey\.org", "example.com"),
+    (r"\bjose\b", "user"),
+    (r"\benron(?:xgate)?\b", "company"),
+    (r"\b(?:hou|ect)\b", " "),
+]
+
+
+def normalize_style(s):
+    """Đưa mọi kho về cùng một kiểu trình bày: chữ thường, bỏ khoảng trắng thừa trước dấu câu
+    (Enron trong Kaggle đã bị viết thường và tách dấu câu sẵn), che dấu vết nguồn."""
+    s = s.replace(URL_TOKEN, "\x00u").replace(EMAIL_TOKEN, "\x00e").lower()
+    for pat, rep in SOURCE_ARTIFACTS:
+        s = re.sub(pat, rep, s)
+    s = re.sub(r"\.(?:[ \t]*\.)+", "...", s)                 # ". . ." -> "..."
+    s = re.sub(r"[ \t]+([.,!?;:%)\]])", r"\1", s)            # "word ." -> "word."
+    s = re.sub(r"([(\[])[ \t]+", r"\1", s)                   # "( word" -> "(word"
+    s = re.sub(r"[ \t]+'[ \t]*(s|t|re|ve|ll|d|m)\b", r"'\1", s)  # "frank ' s" -> "frank's"
+    s = re.sub(r"[ \t]+", " ", s)
+    return s.replace("\x00u", URL_TOKEN).replace("\x00e", EMAIL_TOKEN).strip()
+
+
 def norm_for_dedupe(s):
     """Chuỗi chuẩn hóa để phát hiện email trùng hoặc gần trùng."""
     s = s.lower()

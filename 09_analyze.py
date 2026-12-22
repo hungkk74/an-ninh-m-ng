@@ -161,6 +161,12 @@ def main():
     err = pb[pb.pred != pb.y].copy()
     err["loai"] = np.where(err.y == 0, "FP (hợp lệ bị báo phishing)", "FN (phishing bị bỏ sót)")
     err["nguyen_nhan"] = ""  # nhóm điền tay: văn phong dịch / thiếu ngữ cảnh / từ khóa gây nhiễu / ...
+    old_err = C.OUT / "errors.csv"
+    if old_err.exists():  # giữ lại nguyên nhân đã điền ở lần chạy trước
+        prev = read_csv_any(old_err)
+        if {"id", "nguyen_nhan"} <= set(prev.columns):
+            note = prev.dropna(subset=["nguyen_nhan"]).set_index("id")["nguyen_nhan"].astype(str)
+            err["nguyen_nhan"] = err["id"].map(note).fillna("")
     err[["id", "source", "loai", "y", "prob", "nguyen_nhan", "text_vi", "text_en"]].to_csv(
         C.OUT / "errors.csv", index=False, encoding="utf-8-sig")
     res["error.n_fp"] = int(((pb.pred == 1) & (pb.y == 0)).sum())

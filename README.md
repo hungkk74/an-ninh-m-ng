@@ -9,10 +9,19 @@ Mọi tham số nằm trong `config.py`. Mỗi bước ghi kết quả vào `out
 cd "D:\code an ninh mạng"
 python -m venv .venv
 .venv\Scripts\activate
+pip install torch --index-url https://download.pytorch.org/whl/cu128
 pip install -r requirements.txt
+python check_env.py
 ```
 
-- `torch` cài từ pip là bản CPU; máy có GPU NVIDIA thì cài theo hướng dẫn trên pytorch.org.
+- `torch` cài riêng, **trước** `requirements.txt`:
+  - máy có GPU NVIDIA (RTX 50 series cần CUDA 12.8 trở lên): `pip install torch --index-url https://download.pytorch.org/whl/cu128`
+  - máy chỉ có CPU: `pip install torch`
+- PhoBERT và mô hình dịch của VinAI là repo "gated" trên Hugging Face: cần tài khoản, bấm đồng ý điều khoản
+  trên trang https://huggingface.co/vinai/phobert-base-v2 và https://huggingface.co/vinai/vinai-translate-en2vi-v2,
+  tạo token (Settings → Access Tokens, quyền Read) rồi chạy
+  `python -c "from huggingface_hub import login; login()"` và dán token vào.
+- Kiểm tra máy: `python check_env.py` (GPU, tách từ, mô hình dịch, train thử PhoBERT).
 - Tách từ bằng VnCoreNLP cần **Java 8 trở lên** (`java -version`). Không có Java thì dùng
   `--backend underthesea` ở bước 3 và bước 8, và ghi rõ điều đó trong báo cáo.
 
@@ -22,8 +31,8 @@ pip install -r requirements.txt
 |---|---|
 | `data/raw/kaggle/` | Các file CSV của Kaggle "Phishing Email Dataset" (Nazario.csv, Nigerian_Fraud.csv, Enron.csv, SpamAssasin.csv, …) |
 | `data/raw/phishvn/` | Giải nén PhishVN (Mendeley, DOI 10.17632/b97hxbxtpd) vào đây, giữ nguyên thư mục con |
-| `data/raw/ood/sms_vi.csv` | Spam SMS tiếng Việt, đổi về 2 cột `text,label` (1 = spam, 0 = hợp lệ) |
-| `data/raw/ood/manual_vi.csv` | 50–100 mẫu phishing nhóm tự soạn + cùng số mẫu hợp lệ, 2 cột `text,label` |
+| `data/raw/ood/sms_vi.csv` | (Không bắt buộc, hiện chưa có) Spam SMS tiếng Việt, 2 cột `text,label` (1 = spam, 0 = hợp lệ) |
+| `data/raw/ood/manual_vi.csv` | 120 mẫu tiếng Việt (60 phishing, 60 hợp lệ) do Claude (AI) soạn, cột `text,label` |
 
 Chạy `python 00_inspect_data.py` để xem tên file, tên cột và phân bố nhãn. Nếu tên file khác
 `PHISH_SOURCES` / `LEGIT_SOURCES` trong `config.py` thì sửa ở đó.
@@ -80,3 +89,15 @@ xong thì bỏ qua.
 - `results.json` có thêm vài khóa hữu ích chưa có chỗ trong báo cáo: `phobert.gpu`,
   `stat.mcnemar_b`, `stat.mcnemar_c`, `ood.*.f1_ci_low/high`, `data.segmenter`, `nb.params`, `lr.params`.
 - Mô hình dịch `vinai/vinai-translate-en2vi-v2` có giấy phép AGPL-3.0; PhoBERT là `vinai/phobert-base-v2`.
+
+## 6. Demo
+
+Sau khi đã chạy bước 4, 5 (`run_phobert_all.py`) và 7:
+```bat
+python demo.py          # mở giao diện web trên trình duyệt (http://127.0.0.1:7860)
+python demo.py --cli    # chế độ dòng lệnh
+```
+- Tab **Email**: dán nội dung email tiếng Việt; hiện xác suất phishing của NB, LR, PhoBERT và
+  kiểm tra luôn các URL có trong email bằng mô hình URL.
+- Tab **URL**: nhập một URL bất kỳ; 21 đặc trưng được tính bằng `url_features.py`
+  (đã đối chiếu khớp với `vn_compphish.csv` trên >= 99,9% URL).

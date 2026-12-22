@@ -15,12 +15,45 @@ from common import save_part
 VNCORENLP_DIR = Path.home() / "vncorenlp"
 
 
+VNCORENLP_URL = "https://raw.githubusercontent.com/vncorenlp/VnCoreNLP/master/"
+# chỉ cần jar và mô hình tách từ; tải bằng Python vì py_vncorenlp.download_model gọi wget (Windows không có)
+VNCORENLP_FILES = ["VnCoreNLP-1.2.jar", "models/wordsegmenter/vi-vocab", "models/wordsegmenter/wordsegmenter.rdr"]
+
+
+def download_vncorenlp():
+    import urllib.request
+    for rel in VNCORENLP_FILES:
+        dst = VNCORENLP_DIR / rel
+        if dst.exists() and dst.stat().st_size > 0:
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        print(f"  tải {rel} ...", flush=True)
+        urllib.request.urlretrieve(VNCORENLP_URL + rel, dst)
+
+
+def ensure_java_home():
+    """pyjnius cần JAVA_HOME; nếu chưa đặt thì thử tìm JDK ở các vị trí cài đặt thường gặp trên Windows."""
+    if os.environ.get("JAVA_HOME"):
+        return
+    roots = [Path(os.environ.get(v, "")) / d for v in ("ProgramFiles", "ProgramFiles(x86)")
+             for d in ("Java", "Eclipse Adoptium", "Microsoft", "Zulu", "Amazon Corretto")] + [Path.home() / ".jdks"]
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for jdk in sorted(root.iterdir(), reverse=True):
+            if (jdk / "bin" / "server" / "jvm.dll").exists() or (jdk / "lib" / "server" / "jvm.dll").exists() \
+                    or (jdk / "bin" / "java.exe").exists():
+                os.environ["JAVA_HOME"] = str(jdk)
+                print(f"  JAVA_HOME = {jdk}")
+                return
+    print("  Không tìm thấy JDK: hãy đặt biến môi trường JAVA_HOME trỏ tới thư mục JDK")
+
+
 def get_segmenter(backend):
     if backend == "vncorenlp":
+        download_vncorenlp()
+        ensure_java_home()
         import py_vncorenlp
-        VNCORENLP_DIR.mkdir(exist_ok=True)
-        if not (VNCORENLP_DIR / "VnCoreNLP-1.2.jar").exists():
-            py_vncorenlp.download_model(save_dir=str(VNCORENLP_DIR))
         cwd = os.getcwd()
         seg = py_vncorenlp.VnCoreNLP(annotators=["wseg"], save_dir=str(VNCORENLP_DIR))
         os.chdir(cwd)  # thư viện tự đổi thư mục làm việc

@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 import config as C
-from common import TAG_RE, URL_RE, clean_text, find_col, norm_for_dedupe, read_csv_any, save_part
+from common import TAG_RE, URL_RE, clean_text, find_col, norm_for_dedupe, normalize_style, read_csv_any, save_part
 
 SUBJ = ["subject", "Subject"]
 BODY = ["body", "text", "text_combined", "email text", "Email Text", "message", "content"]
@@ -58,7 +58,7 @@ def main():
     parts = [load_source(n, 1) for n in C.PHISH_SOURCES] + [load_source(n, 0) for n in C.LEGIT_SOURCES]
     df = pd.concat(parts, ignore_index=True)
     n_raw = len(df)
-    df["text_en"] = [cut(clean_text(t), C.MAX_CHARS) for t in df.raw]
+    df["text_en"] = [cut(normalize_style(clean_text(t)), C.MAX_CHARS) for t in df.raw]
     # giữ danh sách URL gốc theo thứ tự để thí nghiệm "Giữ URL" có thể chèn lại vào chỗ URLTOKEN
     df["urls"] = [json.dumps(URL_RE.findall(TAG_RE.sub(" ", unescape(str(t)))), ensure_ascii=False) for t in df.raw]
     df = df[df.text_en.str.split().str.len() >= 5].copy()
@@ -80,6 +80,11 @@ def main():
     df = pd.concat(keep).reset_index(drop=True)
     df = group_split(df, rng)
     df.insert(0, "id", np.arange(len(df)))
+    # bản dịch cũ gắn theo id của lần chuẩn bị trước, không dùng lại được
+    ckpt = C.PROC / "translations.jsonl"
+    if ckpt.exists():
+        ckpt.replace(ckpt.with_suffix(".jsonl.old"))
+        print(f"Đã đổi tên bản dịch cũ thành {ckpt.name}.old (dữ liệu đã chuẩn bị lại, cần dịch lại)")
     df[["id", "source", "label", "group", "split", "urls", "text_en"]].to_csv(C.PROC / "emails_final.csv", index=False)
 
     print("\nSố email theo nguồn và tập:")
